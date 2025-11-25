@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Ride-Pooling Visualization</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 20px 30px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            gap: 20px;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        #map {
+            flex: 1;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+        }
+
+        .panel h2 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            color: #333;
+        }
+
+        .vehicle-status {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: #666;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #333;
+            margin-top: 4px;
+        }
+
+        .ride-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .ride-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .ride-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .ride-name {
+            font-weight: 700;
+            font-size: 16px;
+            color: #333;
+        }
+
+        .ride-passengers {
+            background: #667eea;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .ride-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .status-requested { background: #ffd93d; color: #333; }
+        .status-assigned { background: #6bcf7f; color: white; }
+        .status-in-transit { background: #4d96ff; color: white; }
+        .status-completed { background: #95e1d3; color: #333; }
+
+        .ride-price {
+            font-size: 14px;
+            color: #666;
+            margin-top: 8px;
+        }
+
+        .price-amount {
+            font-weight: 700;
+            color: #667eea;
+            font-size: 18px;
+        }
+
+        .discount {
+            color: #6bcf7f;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+        }
+
+        button {
+            flex: 1;
+            padding: 14px 24px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f5f7fa;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e1e8ed;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e1e8ed;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 16px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.5s ease;
+            border-radius: 10px;
+        }
+
+        .route-info {
+            font-size: 13px;
+            color: #666;
+            margin-top: 12px;
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .legend-icon {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+        }
+
+        .icon-pickup { background: #6bcf7f; }
+        .icon-dropoff { background: #ff6b6b; }
+        .icon-vehicle { background: #4d96ff; }
+        .icon-completed { background: #95e1d3; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🚌 Dynamic Ride-Pooling System</h1>
+        <p class="subtitle">Real-time visualization of multi-passenger route optimization</p>
+    </header>
+
+    <div class="container">
+        <div id="map"></div>
+        
+        <div class="sidebar">
+            <div class="panel">
+                <h2>🚗 Vehicle Status</h2>
+                <div class="vehicle-status">
+                    <div class="stat">
+                        <div class="stat-label">Passengers</div>
+                        <div class="stat-value" id="passenger-count">0/10</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Active Rides</div>
+                        <div class="stat-value" id="active-rides">0</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Current Stop</div>
+                        <div class="stat-value" id="current-stop">0/6</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Status</div>
+                        <div class="stat-value" id="vehicle-status" style="font-size: 16px;">Ready</div>
+                    </div>
+                </div>
+                
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-icon icon-pickup"></div>
+                        <span>Pickup</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-icon icon-dropoff"></div>
+                        <span>Dropoff</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-icon icon-vehicle"></div>
+                        <span>Vehicle</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-icon icon-completed"></div>
+                        <span>Completed</span>
+                    </div>
+                </div>
+
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress" style="width: 0%"></div>
+                </div>
+                <div class="route-info" id="route-info">Ready to start simulation</div>
+            </div>
+
+            <div class="panel">
+                <h2>🎫 Active Rides</h2>
+                <div id="rides-container">
+                    <div class="ride-card">
+                        <div class="ride-header">
+                            <span class="ride-name">👤 Alice</span>
+                            <span class="ride-passengers">2 passengers</span>
+                        </div>
+                        <span class="ride-status status-requested">Requested</span>
+                        <div class="ride-price">
+                            Price: <span class="price-amount">$100</span>
+                        </div>
+                    </div>
+
+                    <div class="ride-card">
+                        <div class="ride-header">
+                            <span class="ride-name">👤 Bob</span>
+                            <span class="ride-passengers">3 passengers</span>
+                        </div>
+                        <span class="ride-status status-requested">Requested</span>
+                        <div class="ride-price">
+                            Price: <span class="price-amount">$100</span>
+                        </div>
+                    </div>
+
+                    <div class="ride-card">
+                        <div class="ride-header">
+                            <span class="ride-name">👤 Charlie</span>
+                            <span class="ride-passengers">1 passenger</span>
+                        </div>
+                        <span class="ride-status status-requested">Requested</span>
+                        <div class="ride-price">
+                            Price: <span class="price-amount">$100</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>🎮 Controls</h2>
+                <div class="controls">
+                    <button class="btn-primary" id="start-btn" onclick="startSimulation()">▶ Start</button>
+                    <button class="btn-secondary" id="reset-btn" onclick="resetSimulation()">↻ Reset</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize map centered on San Francisco
+        const map = L.map('map').setView([37.7749, -122.4194], 13);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Ride data
+        const rides = [
+            {
+                name: 'Alice',
+                passengers: 2,
+                pickup: [37.7749, -122.4194],
+                dropoff: [37.7849, -122.4094],
+                status: 'REQUESTED',
+                price: 100,
+                discount: null
+            },
+            {
+                name: 'Bob',
+                passengers: 3,
+                pickup: [37.7650, -122.4100],
+                dropoff: [37.7950, -122.4200],
+                status: 'REQUESTED',
+                price: 100,
+                discount: null
+            },
+            {
+                name: 'Charlie',
+                passengers: 1,
+                pickup: [37.7700, -122.4150],
+                dropoff: [37.7800, -122.4050],
+                status: 'REQUESTED',
+                price: 100,
+                discount: null
+            }
+        ];
+
+        // Route stops (optimized order)
+        const stops = [
+            { type: 'PICKUP', ride: 'Charlie', location: [37.7700, -122.4150], passengers: 1 },
+            { type: 'PICKUP', ride: 'Alice', location: [37.7749, -122.4194], passengers: 2 },
+            { type: 'PICKUP', ride: 'Bob', location: [37.7650, -122.4100], passengers: 3 },
+            { type: 'DROPOFF', ride: 'Charlie', location: [37.7800, -122.4050], passengers: 1 },
+            { type: 'DROPOFF', ride: 'Alice', location: [37.7849, -122.4094], passengers: 2 },
+            { type: 'DROPOFF', ride: 'Bob', location: [37.7950, -122.4200], passengers: 3 }
+        ];
+
+        let markers = [];
+        let polylines = [];
+        let vehicleMarker = null;
+        let currentStop = 0;
+        let isRunning = false;
+        let currentPassengers = 0;
+
+        // Custom icons
+        const pickupIcon = L.divIcon({
+            html: '<div style="background: #6bcf7f; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);"></div>',
+            iconSize: [24, 24],
+            className: ''
+        });
+
+        const dropoffIcon = L.divIcon({
+            html: '<div style="background: #ff6b6b; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);"></div>',
+            iconSize: [24, 24],
+            className: ''
+        });
+
+        const completedIcon = L.divIcon({
+            html: '<div style="background: #95e1d3; width: 20px; height: 20px; border-radius: 50%; border: 2px solid white;"></div>',
+            iconSize: [20, 20],
+            className: ''
+        });
+
+        const vehicleIcon = L.divIcon({
+            html: '<div style="background: #4d96ff; width: 32px; height: 32px; border-radius: 50%; border: 4px solid white; box-shadow: 0 4px 12px rgba(77,150,255,0.5); display: flex; align-items: center; justify-content: center; font-size: 16px;">🚌</div>',
+            iconSize: [32, 32],
+            className: ''
+        });
+
+        function initializeMap() {
+            // Add all stop markers
+            stops.forEach((stop, index) => {
+                const icon = stop.type === 'PICKUP' ? pickupIcon : dropoffIcon;
+                const marker = L.marker(stop.location, { icon })
+                    .bindPopup(`<b>${stop.type}</b><br>${stop.ride}<br>${stop.passengers} passenger(s)`)
+                    .addTo(map);
+                markers.push(marker);
+            });
+
+            // Draw route polyline
+            const routeCoords = stops.map(s => s.location);
+            const polyline = L.polyline(routeCoords, {
+                color: '#667eea',
+                weight: 4,
+                opacity: 0.6,
+                dashArray: '10, 10'
+            }).addTo(map);
+            polylines.push(polyline);
+
+            // Add vehicle marker at starting position
+            vehicleMarker = L.marker([37.7700, -122.4150], { icon: vehicleIcon })
+                .bindPopup('<b>Bus-001</b><br>Capacity: 10 passengers')
+                .addTo(map);
+
+            // Fit bounds to show all markers
+            const bounds = L.latLngBounds(routeCoords);
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+
+        function updateRideCard(rideName, status, price, discount) {
+            const rideIndex = rides.findIndex(r => r.name === rideName);
+            if (rideIndex !== -1) {
+                rides[rideIndex].status = status;
+                rides[rideIndex].price = price;
+                rides[rideIndex].discount = discount;
+                renderRides();
+            }
+        }
+
+        function renderRides() {
+            const container = document.getElementById('rides-container');
+            container.innerHTML = rides.map(ride => {
+                const statusClass = `status-${ride.status.toLowerCase().replace('_', '-')}`;
+                const discountText = ride.discount ? `<div class="discount">💰 ${ride.discount}</div>` : '';
+                
+                return `
+                    <div class="ride-card">
+                        <div class="ride-header">
+                            <span class="ride-name">👤 ${ride.name}</span>
+                            <span class="ride-passengers">${ride.passengers} passenger${ride.passengers > 1 ? 's' : ''}</span>
+                        </div>
+                        <span class="ride-status ${statusClass}">${ride.status.replace('_', ' ')}</span>
+                        <div class="ride-price">
+                            Price: <span class="price-amount">$${ride.price}</span>
+                            ${discountText}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function startSimulation() {
+            if (isRunning) return;
+            isRunning = true;
+            document.getElementById('start-btn').disabled = true;
+            document.getElementById('reset-btn').disabled = true;
+
+            // Phase 1: Assign vehicles
+            document.getElementById('route-info').textContent = 'Assigning vehicles and optimizing route...';
+            await sleep(1000);
+
+            updateRideCard('Alice', 'ASSIGNED', 100, null);
+            await sleep(500);
+            updateRideCard('Bob', 'ASSIGNED', 90, '10% pooling discount');
+            await sleep(500);
+            updateRideCard('Charlie', 'ASSIGNED', 90, '10% pooling discount');
+            await sleep(1000);
+
+            // Phase 2: Execute route
+            for (let i = 0; i < stops.length; i++) {
+                currentStop = i;
+                const stop = stops[i];
+                
+                // Move vehicle
+                vehicleMarker.setLatLng(stop.location);
+                
+                // Update stop marker to completed
+                markers[i].setIcon(completedIcon);
+                
+                // Update passenger count
+                if (stop.type === 'PICKUP') {
+                    currentPassengers += stop.passengers;
+                    updateRideCard(stop.ride, 'IN-TRANSIT', rides.find(r => r.name === stop.ride).price, rides.find(r => r.name === stop.ride).discount);
+                } else {
+                    currentPassengers -= stop.passengers;
+                    updateRideCard(stop.ride, 'COMPLETED', rides.find(r => r.name === stop.ride).price, rides.find(r => r.name === stop.ride).discount);
+                }
+                
+                // Update UI
+                document.getElementById('passenger-count').textContent = `${currentPassengers}/10`;
+                document.getElementById('active-rides').textContent = rides.filter(r => r.status === 'IN-TRANSIT' || r.status === 'ASSIGNED').length;
+                document.getElementById('current-stop').textContent = `${i + 1}/6`;
+                document.getElementById('progress').style.width = `${((i + 1) / 6) * 100}%`;
+                document.getElementById('route-info').textContent = `${stop.type} - ${stop.ride} (${stop.passengers} passenger${stop.passengers > 1 ? 's' : ''})`;
+                
+                await sleep(1500);
+            }
+
+            // Complete
+            document.getElementById('vehicle-status').textContent = 'Available';
+            document.getElementById('route-info').textContent = '✨ All rides completed!';
+            document.getElementById('reset-btn').disabled = false;
+            isRunning = false;
+        }
+
+        function resetSimulation() {
+            // Reset state
+            currentStop = 0;
+            currentPassengers = 0;
+            isRunning = false;
+
+            // Reset rides
+            rides.forEach(ride => {
+                ride.status = 'REQUESTED';
+                ride.price = 100;
+                ride.discount = null;
+            });
+            renderRides();
+
+            // Reset UI
+            document.getElementById('passenger-count').textContent = '0/10';
+            document.getElementById('active-rides').textContent = '0';
+            document.getElementById('current-stop').textContent = '0/6';
+            document.getElementById('vehicle-status').textContent = 'Ready';
+            document.getElementById('progress').style.width = '0%';
+            document.getElementById('route-info').textContent = 'Ready to start simulation';
+            document.getElementById('start-btn').disabled = false;
+            document.getElementById('reset-btn').disabled = true;
+
+            // Reset map
+            markers.forEach(m => map.removeLayer(m));
+            polylines.forEach(p => map.removeLayer(p));
+            if (vehicleMarker) map.removeLayer(vehicleMarker);
+            markers = [];
+            polylines = [];
+            vehicleMarker = null;
+
+            initializeMap();
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // Initialize
+        initializeMap();
+        renderRides();
+    </script>
+</body>
+</html>
